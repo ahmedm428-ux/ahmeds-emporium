@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Animated ISS Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    #iss-map { height: 460px; width: 100%; border-radius: 0.75rem; z-index: 1; background: #090d16; }
+    /* Glowing pulse effect around the ISS marker */
+    .iss-pulse {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.25);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.85);
+      font-size: 22px;
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(245, 158, 11, 0.7); }
+      50% { transform: scale(1.15); box-shadow: 0 0 24px rgba(245, 158, 11, 1); }
+    }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans p-4 sm:p-6">
+
+  <main class="max-w-5xl mx-auto space-y-5">
+    <!-- Header -->
+    <header class="flex flex-wrap justify-between items-center gap-3 border-b border-gray-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-amber-400">🛰️ Live ISS Orbit Tracker</h1>
+        <p class="text-xs text-gray-400">Real-time animated trajectory &amp; telemetry (API polls every 15s)</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="status-text" class="text-xs text-emerald-400 font-medium">● Connecting...</span>
+        <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer select-none bg-gray-900 border border-gray-800 px-3 py-2 rounded-lg">
+          <input id="auto-follow" type="checkbox" checked class="accent-amber-500" />
+          Auto-Follow ISS
+        </label>
+      </div>
+    </header>
+
+    <!-- 5 Live Telemetry Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+        <p class="text-xs text-gray-400">Latitude</p>
+        <p id="iss-lat" class="text-lg font-bold text-amber-400 mt-1">--</p>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+        <p class="text-xs text-gray-400">Longitude</p>
+        <p id="iss-lon" class="text-lg font-bold text-amber-400 mt-1">--</p>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+        <p class="text-xs text-gray-400">Velocity (Speed)</p>
+        <p id="iss-vel" class="text-lg font-bold text-emerald-400 mt-1">--</p>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+        <p class="text-xs text-gray-400">Altitude (Height)</p>
+        <p id="iss-alt" class="text-lg font-bold text-sky-400 mt-1">--</p>
+      </div>
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl col-span-2 sm:col-span-1">
+        <p class="text-xs text-gray-400">Sunlight Status</p>
+        <p id="iss-vis" class="text-lg font-bold text-purple-400 mt-1 capitalize">--</p>
+      </div>
+    </section>
+
+    <!-- Interactive Animated Map -->
+    <section class="bg-gray-900 border border-gray-800 p-3 rounded-2xl shadow-xl">
+      <div id="iss-map"></div>
+    </section>
+  </main>
+
+  <!-- Leaflet Map JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
