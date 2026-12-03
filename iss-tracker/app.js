@@ -1,4 +1,4 @@
-const API_URL = "https://api.wheretheiss.at/v1/satellites/25544";
+const API_URL = "https://vugtpmxoldykqbenrktp.supabase.co/functions/v1/iss-proxy";
 const POLL_INTERVAL_MS = 15000; // Fetch new API data every 15 seconds
 
 const globeContainer = document.getElementById("iss-globe");
