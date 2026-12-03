@@ -6,9 +6,11 @@
   <title>Live 3D ISS Globe Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/globe.gl"></script>
+  <!-- Satellite.js for orbital pass predictions -->
+  <script src="https://unpkg.com/satellite.js/dist/satellite.min.js"></script>
   <style>
     #iss-globe {
-      height: 520px;
+      height: 500px;
       width: 100%;
       border-radius: 0.75rem;
       overflow: hidden;
@@ -21,19 +23,18 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen font-sans p-4 sm:p-6">
 
-  <main class="max-w-5xl mx-auto space-y-5">
+  <main class="max-w-6xl mx-auto space-y-5">
     <!-- Header -->
     <header class="flex flex-wrap justify-between items-center gap-3 border-b border-gray-800 pb-4">
       <div>
         <h1 class="text-2xl font-bold text-amber-400">🛰️ Live 3D ISS Globe Tracker</h1>
-        <p class="text-xs text-gray-400">Real-time 3D orbital trajectory &amp; telemetry (API polls every 15s)</p>
+        <p class="text-xs text-gray-400">Real-time 3D orbital trajectory, crew manifest &amp; pass predictor</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <span id="status-text" class="text-xs text-emerald-400 font-medium">● Connecting...</span>
-        
-        <!-- New Find My Location Button -->
+
         <button id="locate-btn" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
-          📍 My Distance
+          📍 My Distance &amp; Pass
         </button>
 
         <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer select-none bg-gray-900 border border-gray-800 px-3 py-2 rounded-lg">
@@ -43,32 +44,35 @@
       </div>
     </header>
 
-    <!-- 6 Live Telemetry Cards -->
-    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+    <!-- 7 Live Telemetry Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div class="bg-gray-900 border border-gray-800 p-3.5 rounded-xl">
         <p class="text-xs text-gray-400">Latitude</p>
-        <p id="iss-lat" class="text-lg font-bold text-amber-400 mt-1">--</p>
+        <p id="iss-lat" class="text-base font-bold text-amber-400 mt-1">--</p>
       </div>
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
+      <div class="bg-gray-900 border border-gray-800 p-3.5 rounded-xl">
         <p class="text-xs text-gray-400">Longitude</p>
-        <p id="iss-lon" class="text-lg font-bold text-amber-400 mt-1">--</p>
+        <p id="iss-lon" class="text-base font-bold text-amber-400 mt-1">--</p>
       </div>
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
-        <p class="text-xs text-gray-400">Velocity (Speed)</p>
-        <p id="iss-vel" class="text-lg font-bold text-emerald-400 mt-1">--</p>
+      <div class="bg-gray-900 border border-gray-800 p-3.5 rounded-xl">
+        <p class="text-xs text-gray-400">Velocity</p>
+        <p id="iss-vel" class="text-base font-bold text-emerald-400 mt-1">--</p>
       </div>
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
-        <p class="text-xs text-gray-400">Altitude (Height)</p>
-        <p id="iss-alt" class="text-lg font-bold text-sky-400 mt-1">--</p>
+      <div class="bg-gray-900 border border-gray-800 p-3.5 rounded-xl">
+        <p class="text-xs text-gray-400">Altitude</p>
+        <p id="iss-alt" class="text-base font-bold text-sky-400 mt-1">--</p>
       </div>
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
-        <p class="text-xs text-gray-400">Sunlight Status</p>
-        <p id="iss-vis" class="text-lg font-bold text-purple-400 mt-1 capitalize">--</p>
+      <div class="bg-gray-900 border border-gray-800 p-3.5 rounded-xl">
+        <p class="text-xs text-gray-400">Sunlight</p>
+        <p id="iss-vis" class="text-base font-bold text-purple-400 mt-1 capitalize">--</p>
       </div>
-      <!-- New Distance Card -->
-      <div class="bg-gray-900 border border-sky-800/60 p-4 rounded-xl">
-        <p class="text-xs text-sky-300">Distance From You</p>
-        <p id="iss-dist" class="text-lg font-bold text-sky-400 mt-1">Click 📍</p>
+      <div class="bg-gray-900 border border-sky-800/60 p-3.5 rounded-xl">
+        <p class="text-xs text-sky-300">Distance</p>
+        <p id="iss-dist" class="text-base font-bold text-sky-400 mt-1">Click 📍</p>
+      </div>
+      <div class="bg-gray-900 border border-amber-800/60 p-3.5 rounded-xl col-span-2 sm:col-span-1">
+        <p class="text-xs text-amber-300">Next Overhead Pass</p>
+        <p id="iss-pass" class="text-base font-bold text-amber-400 mt-1">Click 📍</p>
       </div>
     </section>
 
@@ -76,6 +80,20 @@
     <section class="bg-gray-900 border border-gray-800 p-3 rounded-2xl shadow-xl relative">
       <div id="iss-globe"></div>
       <p class="text-[11px] text-gray-500 text-center mt-2">Drag to rotate the Earth &bull; Scroll to zoom</p>
+    </section>
+
+    <!-- Astronauts Currently Aboard Roster -->
+    <section class="bg-gray-900 border border-gray-800 p-4 rounded-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-gray-200 flex items-center gap-2">
+          <span>👨‍🚀 Astronauts Currently Aboard the ISS</span>
+          <span id="crew-count" class="text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full">--</span>
+        </h2>
+        <span class="text-xs text-gray-500">Live Manifest</span>
+      </div>
+      <div id="crew-list" class="flex flex-wrap gap-2">
+        <span class="text-xs text-gray-400">Loading crew roster...</span>
+      </div>
     </section>
   </main>
 
