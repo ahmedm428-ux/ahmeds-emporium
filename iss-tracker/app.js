@@ -2,6 +2,7 @@ const API_URL = "https://api.wheretheiss.at/v1/satellites/25544";
 const POLL_INTERVAL_MS = 15000; // Fetch new API data every 15 seconds
 
 const globeContainer = document.getElementById("iss-globe");
+const autoFollowCheckbox = document.getElementById("auto-follow");
 
 // 1. Initialize 3D Earth Globe
 const world = Globe()(globeContainer)
@@ -19,6 +20,7 @@ const world = Globe()(globeContainer)
   .htmlAltitude(d => d.alt)
   .htmlElement(() => {
     const el = document.createElement("div");
+    el.style.pointerEvents = "none"; // Prevents icon from blocking mouse drag
     el.innerHTML = `
       <div style="
         display:flex;
@@ -47,6 +49,30 @@ const world = Globe()(globeContainer)
   .pathDashGap(0.015)
   .pathDashAnimateTime(8000);
 
+// 2. Tune Three.js OrbitControls for smooth rotation & zooming
+const controls = world.controls();
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.85;
+controls.zoomSpeed = 1.2;
+controls.minDistance = 115; // Allows zooming close to the surface & ISS
+controls.maxDistance = 600;
+
+// Automatically unlock Auto-Follow when the user manually drags or touches the globe
+controls.addEventListener("start", () => {
+  if (autoFollowCheckbox.checked) {
+    autoFollowCheckbox.checked = false;
+  }
+});
+
+// Re-center immediately when the user turns Auto-Follow back on
+autoFollowCheckbox.addEventListener("change", () => {
+  if (autoFollowCheckbox.checked && currentPos) {
+    const currentCamAlt = world.pointOfView().altitude;
+    world.pointOfView({ lat: currentPos.lat, lng: currentPos.lng, altitude: currentCamAlt }, 600);
+  }
+});
+
 // Resize globe cleanly if window changes size
 window.addEventListener("resize", () => {
   world.width(globeContainer.clientWidth);
@@ -59,12 +85,11 @@ let currentPos = null;
 let animStartTime = null;
 let orbitTrail = [];
 
-// Convert real altitude (~420 km) to 3D globe scale (Earth radius = 6371 km)
 function scaleAltitude(km) {
-  return (km / 6371) * 1.6; // Visually distinct orbit height above Earth
+  return (km / 6371) * 1.6;
 }
 
-// 2. Smooth 60fps animation loop around the 3D globe
+// 3. Smooth 60fps animation loop around the 3D globe
 function animateOrbit(timestamp) {
   if (startPos && targetPos && animStartTime !== null) {
     const elapsed = timestamp - animStartTime;
@@ -86,9 +111,10 @@ function animateOrbit(timestamp) {
     currentPos = { lat, lng, alt };
     world.htmlElementsData([currentPos]);
 
-    // Smoothly rotate camera to follow the ISS around the globe
-    if (document.getElementById("auto-follow").checked) {
-      world.pointOfView({ lat, lng, altitude: 2.1 }, 0);
+    // Follow lat/lng without resetting your custom zoom altitude
+    if (autoFollowCheckbox.checked) {
+      const currentCamAlt = world.pointOfView().altitude;
+      world.pointOfView({ lat, lng, altitude: currentCamAlt }, 0);
     }
   }
 
@@ -97,7 +123,7 @@ function animateOrbit(timestamp) {
 
 requestAnimationFrame(animateOrbit);
 
-// 3. Fetch live ISS telemetry from wheretheiss.at
+// 4. Fetch live ISS telemetry from wheretheiss.at
 async function fetchISSData() {
   try {
     const res = await fetch(API_URL);
@@ -117,7 +143,6 @@ async function fetchISSData() {
     document.getElementById("iss-vis").textContent = data.visibility;
     document.getElementById("status-text").textContent = `● Live (Updated ${new Date().toLocaleTimeString()})`;
 
-    // Set smooth glide path from current spot to new spot
     if (!targetPos) {
       startPos = nextPoint;
       targetPos = nextPoint;
@@ -145,6 +170,5 @@ async function fetchISSData() {
   }
 }
 
-// Start polling immediately and every 15 seconds
 fetchISSData();
 setInterval(fetchISSData, POLL_INTERVAL_MS);
