@@ -3,31 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Animated ISS Tracker</title>
+  <title>Live 3D ISS Globe Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet Map CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Globe.gl (3D Earth library, no API key required) -->
+  <script src="https://unpkg.com/globe.gl"></script>
   <style>
-    #iss-map { height: 460px; width: 100%; border-radius: 0.75rem; z-index: 1; background: #090d16; }
-    .leaflet-tile-pane {
-      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%);
+    #iss-globe {
+      height: 520px;
+      width: 100%;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      cursor: grab;
     }
-    /* Glowing pulse effect around the ISS marker */
-    .iss-pulse {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: rgba(245, 158, 11, 0.25);
-      box-shadow: 0 0 18px rgba(245, 158, 11, 0.85);
-      font-size: 22px;
-      animation: pulseGlow 2s infinite ease-in-out;
-    }
-    @keyframes pulseGlow {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(245, 158, 11, 0.7); }
-      50% { transform: scale(1.15); box-shadow: 0 0 24px rgba(245, 158, 11, 1); }
+    #iss-globe:active {
+      cursor: grabbing;
     }
   </style>
 </head>
@@ -37,8 +26,8 @@
     <!-- Header -->
     <header class="flex flex-wrap justify-between items-center gap-3 border-b border-gray-800 pb-4">
       <div>
-        <h1 class="text-2xl font-bold text-amber-400">🛰️ Live ISS Orbit Tracker</h1>
-        <p class="text-xs text-gray-400">Real-time animated trajectory &amp; telemetry (API polls every 15s)</p>
+        <h1 class="text-2xl font-bold text-amber-400">🛰️ Live 3D ISS Globe Tracker</h1>
+        <p class="text-xs text-gray-400">Real-time 3D orbital trajectory &amp; telemetry (API polls every 15s)</p>
       </div>
       <div class="flex items-center gap-3">
         <span id="status-text" class="text-xs text-emerald-400 font-medium">● Connecting...</span>
@@ -73,14 +62,13 @@
       </div>
     </section>
 
-    <!-- Interactive Animated Map -->
-    <section class="bg-gray-900 border border-gray-800 p-3 rounded-2xl shadow-xl">
-      <div id="iss-map"></div>
+    <!-- Interactive 3D Earth Globe -->
+    <section class="bg-gray-900 border border-gray-800 p-3 rounded-2xl shadow-xl relative">
+      <div id="iss-globe"></div>
+      <p class="text-[11px] text-gray-500 text-center mt-2">Drag to rotate the Earth &bull; Scroll to zoom</p>
     </section>
   </main>
 
-  <!-- Leaflet Map JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
