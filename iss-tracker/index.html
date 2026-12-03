@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live 3D ISS Globe Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Globe.gl (3D Earth library, no API key required) -->
   <script src="https://unpkg.com/globe.gl"></script>
   <style>
     #iss-globe {
@@ -29,8 +28,14 @@
         <h1 class="text-2xl font-bold text-amber-400">🛰️ Live 3D ISS Globe Tracker</h1>
         <p class="text-xs text-gray-400">Real-time 3D orbital trajectory &amp; telemetry (API polls every 15s)</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <span id="status-text" class="text-xs text-emerald-400 font-medium">● Connecting...</span>
+        
+        <!-- New Find My Location Button -->
+        <button id="locate-btn" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
+          📍 My Distance
+        </button>
+
         <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer select-none bg-gray-900 border border-gray-800 px-3 py-2 rounded-lg">
           <input id="auto-follow" type="checkbox" checked class="accent-amber-500" />
           Auto-Follow ISS
@@ -38,8 +43,8 @@
       </div>
     </header>
 
-    <!-- 5 Live Telemetry Cards -->
-    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+    <!-- 6 Live Telemetry Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
       <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
         <p class="text-xs text-gray-400">Latitude</p>
         <p id="iss-lat" class="text-lg font-bold text-amber-400 mt-1">--</p>
@@ -56,9 +61,14 @@
         <p class="text-xs text-gray-400">Altitude (Height)</p>
         <p id="iss-alt" class="text-lg font-bold text-sky-400 mt-1">--</p>
       </div>
-      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl col-span-2 sm:col-span-1">
+      <div class="bg-gray-900 border border-gray-800 p-4 rounded-xl">
         <p class="text-xs text-gray-400">Sunlight Status</p>
         <p id="iss-vis" class="text-lg font-bold text-purple-400 mt-1 capitalize">--</p>
+      </div>
+      <!-- New Distance Card -->
+      <div class="bg-gray-900 border border-sky-800/60 p-4 rounded-xl">
+        <p class="text-xs text-sky-300">Distance From You</p>
+        <p id="iss-dist" class="text-lg font-bold text-sky-400 mt-1">Click 📍</p>
       </div>
     </section>
 
