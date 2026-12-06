@@ -5,11 +5,9 @@ const globeContainer = document.getElementById("iss-globe");
 const autoFollowCheckbox = document.getElementById("auto-follow");
 const locateBtn = document.getElementById("locate-btn");
 const distDisplay = document.getElementById("iss-dist");
-const passDisplay = document.getElementById("iss-pass");
 const crewListEl = document.getElementById("crew-list");
 const crewCountEl = document.getElementById("crew-count");
 
-// State variables
 let startPos = null;
 let targetPos = null;
 let currentPos = null;
@@ -17,8 +15,6 @@ let realAltitudeKm = 418.5;
 let animStartTime = null;
 let orbitTrail = [];
 let userLocation = null;
-let latestTLE = null;
-let nextPassDate = null;
 
 // 1. Initialize 3D Earth Globe
 const world = Globe()(globeContainer)
@@ -112,67 +108,7 @@ function calculateDistanceToISS(userLat, userLng, issLat, issLng, issAltKm) {
   return Math.sqrt(R * R + rOrbit * rOrbit - 2 * R * rOrbit * Math.cos(centralAngle));
 }
 
-// 4. Predict Next Overhead Pass using satellite.js (scans next 24 hours in 1-minute steps)
-function computeNextOverheadPass() {
-  if (!userLocation || !latestTLE || typeof satellite === "undefined") return;
-
-  const satrec = satellite.twoline2satrec(latestTLE.line1, latestTLE.line2);
-  const observerGd = {
-    longitude: satellite.degreesToRadians(userLocation.lng),
-    latitude: satellite.degreesToRadians(userLocation.lat),
-    height: 0.05, // km
-  };
-
-  const now = new Date();
-  // Scan up to 24 hours (1440 minutes) ahead
-  for (let mins = 0; mins <= 1440; mins++) {
-    const checkTime = new Date(now.getTime() + mins * 60000);
-    const positionAndVelocity = satellite.propagate(satrec, checkTime);
-    if (!positionAndVelocity.position) continue;
-
-    const gmst = satellite.gstime(checkTime);
-    const positionEcf = satellite.eciToEcf(positionAndVelocity.position, gmst);
-    const lookAngles = satellite.ecfToLookAngles(observerGd, positionEcf);
-    const elevationDeg = satellite.radiansToDegrees(lookAngles.elevation);
-
-    // Elevation > 10 degrees means the ISS rises clearly above the user's horizon
-    if (elevationDeg > 10) {
-      nextPassDate = checkTime;
-      updatePassCountdown();
-      return;
-    }
-  }
-
-  passDisplay.textContent = "> 24h away";
-}
-
-// Update the live ticking countdown every second
-function updatePassCountdown() {
-  if (!nextPassDate) return;
-  const diffMs = nextPassDate.getTime() - Date.now();
-
-  if (diffMs <= 0) {
-    passDisplay.textContent = "Overhead Now! 🛰️";
-    // Recompute the following pass after 10 minutes
-    if (diffMs < -600000) computeNextOverheadPass();
-    return;
-  }
-
-  const totalSecs = Math.floor(diffMs / 1000);
-  const hrs = Math.floor(totalSecs / 3600);
-  const mins = Math.floor((totalSecs % 3600) / 60);
-  const secs = totalSecs % 60;
-
-  if (hrs > 0) {
-    passDisplay.textContent = `in ${hrs}h ${mins}m ${secs}s`;
-  } else {
-    passDisplay.textContent = `in ${mins}m ${secs}s`;
-  }
-}
-
-setInterval(updatePassCountdown, 1000);
-
-// 5. Geolocation button click handler
+// 4. Geolocation button click handler
 locateBtn.addEventListener("click", () => {
   if (!navigator.geolocation) {
     distDisplay.textContent = "Not supported";
@@ -180,6 +116,7 @@ locateBtn.addEventListener("click", () => {
   }
 
   locateBtn.textContent = "Locating...";
+
   navigator.geolocation.getCurrentPosition(
     (position) => {
       userLocation = {
@@ -191,12 +128,10 @@ locateBtn.addEventListener("click", () => {
       locateBtn.textContent = "📍 Location Set";
       locateBtn.classList.replace("bg-sky-600", "bg-emerald-600");
       updateGlobeMarkersAndDistance();
-      computeNextOverheadPass();
     },
     () => {
       locateBtn.textContent = "📍 Permission Denied";
       distDisplay.textContent = "Blocked";
-      passDisplay.textContent = "Blocked";
     }
   );
 });
@@ -252,7 +187,7 @@ function scaleAltitude(km) {
   return (km / 6371) * 1.6;
 }
 
-// 6. Smooth 60fps animation loop
+// 5. Smooth 60fps animation loop
 function animateOrbit(timestamp) {
   if (startPos && targetPos && animStartTime !== null) {
     const elapsed = timestamp - animStartTime;
@@ -285,7 +220,7 @@ function animateOrbit(timestamp) {
 
 requestAnimationFrame(animateOrbit);
 
-// 7. Fetch telemetry, TLEs, and Crew Roster from Supabase Edge Function
+// 6. Fetch telemetry and Crew Roster from Supabase Edge Function
 async function fetchISSData() {
   try {
     const res = await fetch(API_URL);
@@ -305,15 +240,7 @@ async function fetchISSData() {
     document.getElementById("iss-vis").textContent = data.visibility;
     document.getElementById("status-text").textContent = `● Live (Updated ${new Date().toLocaleTimeString()})`;
 
-    // Render Astronaut Crew Roster
     if (data.crew) renderCrewRoster(data.crew);
-
-    // Save TLE orbital data and compute pass if user already shared location
-    if (data.tle) {
-      const firstTLE = !latestTLE;
-      latestTLE = data.tle;
-      if (firstTLE && userLocation) computeNextOverheadPass();
-    }
 
     if (!targetPos) {
       startPos = nextPoint;
