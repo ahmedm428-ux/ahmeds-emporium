@@ -97,6 +97,43 @@
               </div>
             </div>
           </section>
+          
+          <!-- AI Chef Assistant -->
+          <section class="bg-gradient-to-br from-gray-900 to-gray-950 p-4 sm:p-6 rounded-2xl border border-amber-500/30 space-y-4 shadow-lg">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-amber-400">✨ AI Sous-Chef</h2>
+              <p class="text-xs text-gray-400">Ask for recipe ideas, ingredient swaps, or what to cook with what's in your fridge.</p>
+            </div>
+
+            <!-- AI Chat Output Box -->
+            <div id="ai-response-box" class="hidden bg-gray-950/90 border border-gray-800 rounded-xl p-4 space-y-3 text-xs text-gray-200">
+              <p id="ai-reply-text" class="leading-relaxed"></p>
+              
+              <!-- Structured Recipe Preview -->
+              <div id="ai-recipe-preview" class="hidden bg-gray-900 border border-gray-800 rounded-lg p-3 space-y-2">
+                <h4 id="ai-preview-title" class="font-bold text-amber-500 text-sm"></h4>
+                <div>
+                  <span class="font-semibold text-gray-300">Ingredients:</span>
+                  <pre id="ai-preview-ingredients" class="font-sans whitespace-pre-wrap text-gray-400 mt-0.5"></pre>
+                </div>
+                <div>
+                  <span class="font-semibold text-gray-300">Instructions:</span>
+                  <p id="ai-preview-instructions" class="text-gray-400 whitespace-pre-wrap mt-0.5"></p>
+                </div>
+                <button id="btn-use-ai-recipe" type="button" class="mt-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/40 font-semibold px-3 py-1.5 rounded-lg text-xs transition">
+                  ⬇️ Fill "Add New Recipe" Form
+                </button>
+              </div>
+            </div>
+
+            <!-- AI Prompt Form -->
+            <form id="ai-chef-form" class="flex flex-col sm:flex-row gap-2">
+              <input id="ai-prompt-input" type="text" placeholder="e.g., Give me a 15-minute spicy pasta recipe..." required class="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-3.5 py-2.5 text-base sm:text-sm focus:outline-none focus:border-amber-500" />
+              <button id="btn-ask-ai" type="submit" class="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-gray-950 font-bold px-5 py-2.5 rounded-lg text-sm transition shrink-0">
+                Ask AI
+              </button>
+            </form>
+          </section>
 
           <!-- Add Recipe Form -->
           <section class="bg-gray-900 p-4 sm:p-6 rounded-2xl border border-gray-800 space-y-4 shadow-lg">

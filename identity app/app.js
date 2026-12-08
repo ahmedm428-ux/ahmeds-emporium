@@ -33,7 +33,7 @@ function setupEventListeners() {
   document.getElementById("btn-save-username")?.addEventListener("click", handleSaveUsername);
 
   document.getElementById("recipe-form")?.addEventListener("submit", handleRecipeSubmit);
-
+document.getElementById("ai-chef-form")?.addEventListener("submit", handleAskAIChef);
   // Admin Promote Moderator Handler
   document.getElementById("btn-add-mod")?.addEventListener("click", async () => {
     const modId = document.getElementById("mod-user-id").value.trim();
@@ -901,3 +901,61 @@ async function deleteComment(commentId) {
     fetchVaultRecipes();
   }
 }
+// ==========================================
+// AI SOUS-CHEF HANDLER
+// ==========================================
+let lastGeneratedRecipe = null;
+
+async function handleAskAIChef(e) {
+  e.preventDefault();
+  const input = document.getElementById("ai-prompt-input");
+  const btn = document.getElementById("btn-ask-ai");
+  const responseBox = document.getElementById("ai-response-box");
+  const replyText = document.getElementById("ai-reply-text");
+  const previewBox = document.getElementById("ai-recipe-preview");
+
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  btn.disabled = true;
+  btn.textContent = "Cooking...";
+  responseBox.classList.remove("hidden");
+  previewBox.classList.add("hidden");
+  replyText.textContent = "Thinking up something delicious...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke('recipe-ai', {
+      body: { prompt }
+    });
+
+    if (error) throw error;
+
+    replyText.textContent = data.reply || "Here is what I came up with:";
+
+    if (data.recipe) {
+      lastGeneratedRecipe = data.recipe;
+      document.getElementById("ai-preview-title").textContent = data.recipe.title;
+      document.getElementById("ai-preview-ingredients").textContent = data.recipe.ingredients;
+      document.getElementById("ai-preview-instructions").textContent = data.recipe.instructions;
+      previewBox.classList.remove("hidden");
+    } else {
+      lastGeneratedRecipe = null;
+    }
+  } catch (err) {
+    console.error("AI Chef Error:", err);
+    replyText.textContent = "Oops! The AI kitchen is busy right now. Check the console for details.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ask AI";
+  }
+}
+
+document.getElementById("btn-use-ai-recipe")?.addEventListener("click", () => {
+  if (!lastGeneratedRecipe) return;
+
+  document.getElementById("recipe-title").value = lastGeneratedRecipe.title || "";
+  document.getElementById("recipe-ingredients").value = lastGeneratedRecipe.ingredients || "";
+  document.getElementById("recipe-instructions").value = lastGeneratedRecipe.instructions || "";
+
+  document.getElementById("recipe-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+});
