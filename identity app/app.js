@@ -924,7 +924,7 @@ async function handleAskAIChef(e) {
   replyText.textContent = "Thinking up something delicious...";
 
   try {
-    const { data, error } = await supabaseClient.functions.invoke('recipe-ai', {
+    const { data, error } = await supabaseClient.functions.invoke('swift-responder', {
       body: { prompt }
     });
 
