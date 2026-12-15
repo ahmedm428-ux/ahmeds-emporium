@@ -7,6 +7,7 @@ let allUsersCache = [];
 let blockedUserIds = new Set();
 let staffUserIds = new Set();
 let lastGeneratedRecipe = null;
+let isSubmittingRecipe = false;
 
 // Limits
 const AI_MAX_WORDS = 50;
@@ -289,6 +290,8 @@ async function handleSaveUsername() {
 // Recipe Management & Media Upload
 async function handleRecipeSubmit(e) {
   e.preventDefault();
+  if (isSubmittingRecipe) return;
+
   const title = document.getElementById("recipe-title").value.trim();
   const ingredients = document.getElementById("recipe-ingredients").value.trim();
   const instructions = document.getElementById("recipe-instructions").value.trim();
@@ -299,45 +302,63 @@ async function handleRecipeSubmit(e) {
     return alert("Please stay within the character limits (Title: 100, Ingredients: 1000, Instructions: 1000).");
   }
 
-  let mediaUrl = null;
-  let fileType = null;
-
-  if (file) {
-    const fileExt = file.name.split('.').pop();
-    const filePath = `${currentUser.id}/${Date.now()}.${fileExt}`;
-    
-    const { error: uploadError } = await supabaseClient.storage
-      .from('recipe-media')
-      .upload(filePath, file);
-
-    if (uploadError) {
-      return alert("Error uploading file: " + uploadError.message);
-    }
-
-    const { data: publicUrlData } = supabaseClient.storage
-      .from('recipe-media')
-      .getPublicUrl(filePath);
-
-    mediaUrl = publicUrlData.publicUrl;
-    fileType = file.type.includes('pdf') ? 'pdf' : 'image';
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  isSubmittingRecipe = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Saving...";
+    submitBtn.classList.add("opacity-60", "cursor-not-allowed");
   }
 
-  const { error } = await supabaseClient.from('recipes').insert([{
-    title,
-    ingredients,
-    instructions,
-    media_url: mediaUrl,
-    file_type: fileType,
-    user_id: currentUser.id,
-    is_hidden: false
-  }]);
+  try {
+    let mediaUrl = null;
+    let fileType = null;
 
-  if (error) {
-    alert("Error adding recipe: " + error.message);
-  } else {
-    document.getElementById("recipe-form").reset();
-    updateAllCounters();
-    fetchVaultRecipes();
+    if (file) {
+      const fileExt = file.name.split('.').pop();
+      const filePath = `${currentUser.id}/${Date.now()}.${fileExt}`;
+      
+      const { error: uploadError } = await supabaseClient.storage
+        .from('recipe-media')
+        .upload(filePath, file);
+
+      if (uploadError) {
+        alert("Error uploading file: " + uploadError.message);
+        return;
+      }
+
+      const { data: publicUrlData } = supabaseClient.storage
+        .from('recipe-media')
+        .getPublicUrl(filePath);
+
+      mediaUrl = publicUrlData.publicUrl;
+      fileType = file.type.includes('pdf') ? 'pdf' : 'image';
+    }
+
+    const { error } = await supabaseClient.from('recipes').insert([{
+      title,
+      ingredients,
+      instructions,
+      media_url: mediaUrl,
+      file_type: fileType,
+      user_id: currentUser.id,
+      is_hidden: false
+    }]);
+
+    if (error) {
+      alert("Error adding recipe: " + error.message);
+    } else {
+      document.getElementById("recipe-form").reset();
+      updateAllCounters();
+      fetchVaultRecipes();
+    }
+  } finally {
+    isSubmittingRecipe = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Save Recipe";
+      submitBtn.classList.remove("opacity-60", "cursor-not-allowed");
+    }
   }
 }
 
