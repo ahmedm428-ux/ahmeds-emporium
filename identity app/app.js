@@ -6,10 +6,18 @@ let currentProfile = null;
 let allUsersCache = [];
 let blockedUserIds = new Set();
 let staffUserIds = new Set();
+let lastGeneratedRecipe = null;
+
+// Limits
+const AI_MAX_WORDS = 50;
+const TITLE_MAX_CHARS = 100;
+const INGREDIENTS_MAX_CHARS = 1000;
+const INSTRUCTIONS_MAX_CHARS = 1000;
 
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
   setupEventListeners();
+  setupInputCounters();
   checkInitialSession();
 });
 
@@ -32,8 +40,21 @@ function setupEventListeners() {
 
   document.getElementById("btn-save-username")?.addEventListener("click", handleSaveUsername);
 
+  document.getElementById("ai-chef-form")?.addEventListener("submit", handleAskAIChef);
+
+  document.getElementById("btn-use-ai-recipe")?.addEventListener("click", () => {
+    if (!lastGeneratedRecipe) return;
+
+    document.getElementById("recipe-title").value = (lastGeneratedRecipe.title || "").slice(0, TITLE_MAX_CHARS);
+    document.getElementById("recipe-ingredients").value = (lastGeneratedRecipe.ingredients || "").slice(0, INGREDIENTS_MAX_CHARS);
+    document.getElementById("recipe-instructions").value = (lastGeneratedRecipe.instructions || "").slice(0, INSTRUCTIONS_MAX_CHARS);
+
+    updateAllCounters();
+    document.getElementById("recipe-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
   document.getElementById("recipe-form")?.addEventListener("submit", handleRecipeSubmit);
-document.getElementById("ai-chef-form")?.addEventListener("submit", handleAskAIChef);
+
   // Admin Promote Moderator Handler
   document.getElementById("btn-add-mod")?.addEventListener("click", async () => {
     const modId = document.getElementById("mod-user-id").value.trim();
@@ -52,6 +73,114 @@ document.getElementById("ai-chef-form")?.addEventListener("submit", handleAskAIC
   document.getElementById("user-search-input")?.addEventListener("input", (e) => {
     renderStaffUserList(e.target.value.trim().toLowerCase());
   });
+}
+
+// ==========================================
+// WORD & CHARACTER COUNTERS
+// ==========================================
+function countWords(text) {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+function updateAllCounters() {
+  // 1. AI Prompt Word Counter
+  const aiInput = document.getElementById("ai-prompt-input");
+  const aiCounter = document.getElementById("ai-word-counter");
+  const askBtn = document.getElementById("btn-ask-ai");
+  if (aiInput && aiCounter) {
+    const words = countWords(aiInput.value);
+    aiCounter.textContent = `${words} / ${AI_MAX_WORDS} words`;
+    if (words > AI_MAX_WORDS) {
+      aiCounter.classList.add("text-red-400", "font-semibold");
+      aiCounter.classList.remove("text-gray-400");
+      if (askBtn) askBtn.disabled = true;
+    } else {
+      aiCounter.classList.remove("text-red-400", "font-semibold");
+      aiCounter.classList.add("text-gray-400");
+      if (askBtn) askBtn.disabled = false;
+    }
+  }
+
+  // 2. Recipe Title Character Counter
+  const titleInput = document.getElementById("recipe-title");
+  const titleCounter = document.getElementById("title-char-counter");
+  if (titleInput && titleCounter) {
+    titleCounter.textContent = `${titleInput.value.length} / ${TITLE_MAX_CHARS}`;
+  }
+
+  // 3. Ingredients Character Counter
+  const ingInput = document.getElementById("recipe-ingredients");
+  const ingCounter = document.getElementById("ingredients-char-counter");
+  if (ingInput && ingCounter) {
+    ingCounter.textContent = `${ingInput.value.length} / ${INGREDIENTS_MAX_CHARS}`;
+  }
+
+  // 4. Instructions Character Counter
+  const instInput = document.getElementById("recipe-instructions");
+  const instCounter = document.getElementById("instructions-char-counter");
+  if (instInput && instCounter) {
+    instCounter.textContent = `${instInput.value.length} / ${INSTRUCTIONS_MAX_CHARS}`;
+  }
+}
+
+function setupInputCounters() {
+  ["ai-prompt-input", "recipe-title", "recipe-ingredients", "recipe-instructions"].forEach(id => {
+    document.getElementById(id)?.addEventListener("input", updateAllCounters);
+  });
+  updateAllCounters();
+}
+
+// ==========================================
+// AI SOUS-CHEF HANDLER
+// ==========================================
+async function handleAskAIChef(e) {
+  e.preventDefault();
+  const input = document.getElementById("ai-prompt-input");
+  const btn = document.getElementById("btn-ask-ai");
+  const responseBox = document.getElementById("ai-response-box");
+  const replyText = document.getElementById("ai-reply-text");
+  const previewBox = document.getElementById("ai-recipe-preview");
+
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  if (countWords(prompt) > AI_MAX_WORDS) {
+    return alert(`Please keep your AI prompt under ${AI_MAX_WORDS} words.`);
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Cooking...";
+  responseBox.classList.remove("hidden");
+  previewBox.classList.add("hidden");
+  replyText.textContent = "Thinking up something delicious...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke('swift-responder', {
+      body: { prompt }
+    });
+
+    if (error) throw error;
+
+    replyText.textContent = data.reply || "Here is what I came up with:";
+
+    if (data.recipe) {
+      lastGeneratedRecipe = data.recipe;
+      document.getElementById("ai-preview-title").textContent = data.recipe.title;
+      document.getElementById("ai-preview-ingredients").textContent = data.recipe.ingredients;
+      document.getElementById("ai-preview-instructions").textContent = data.recipe.instructions;
+      previewBox.classList.remove("hidden");
+    } else {
+      lastGeneratedRecipe = null;
+    }
+  } catch (err) {
+    console.error("AI Chef Error:", err);
+    replyText.textContent = "Oops! The AI kitchen is busy right now. Check the console for details.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Ask AI";
+    updateAllCounters();
+  }
 }
 
 // Session Checks
@@ -166,6 +295,10 @@ async function handleRecipeSubmit(e) {
   const fileInput = document.getElementById("recipe-file");
   const file = fileInput?.files[0];
 
+  if (title.length > TITLE_MAX_CHARS || ingredients.length > INGREDIENTS_MAX_CHARS || instructions.length > INSTRUCTIONS_MAX_CHARS) {
+    return alert("Please stay within the character limits (Title: 100, Ingredients: 1000, Instructions: 1000).");
+  }
+
   let mediaUrl = null;
   let fileType = null;
 
@@ -203,12 +336,12 @@ async function handleRecipeSubmit(e) {
     alert("Error adding recipe: " + error.message);
   } else {
     document.getElementById("recipe-form").reset();
+    updateAllCounters();
     fetchVaultRecipes();
   }
 }
 
 async function fetchVaultRecipes() {
-  // 1. Fetch recipes, ratings, comments, blocked list, and staff IDs concurrently
   const [
     { data: recipes, error },
     { data: allRatings },
@@ -235,7 +368,6 @@ async function fetchVaultRecipes() {
 
   const container = document.getElementById("recipe-list");
   
-  // Regular users cannot see staff-hidden posts (unless it's their own); Staff can see all posts
   const visibleRecipes = recipes.filter(r => !r.is_hidden || isMod || (currentUser && r.user_id === currentUser.id));
 
   if (!visibleRecipes || visibleRecipes.length === 0) {
@@ -555,12 +687,10 @@ function renderStaffUserList(searchQuery = "") {
 
     const isSelf = currentUser && u.id === currentUser.id;
 
-    // Admin-only button to delete a moderator
     const removeModBtn = (isAdmin && u.isMod && !u.isAdmin)
       ? `<button type="button" onclick="removeModerator('${u.id}', '${u.username}')" class="text-[11px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-1 rounded transition">Remove Mod</button>`
       : '';
 
-    // Prevent deleting/messaging yourself or deleting an Admin
     const actionButtons = (!isSelf && !u.isAdmin) ? `
       <div class="flex flex-wrap gap-1.5 pt-2 border-t border-gray-800">
         <button type="button" onclick="messageUser('${u.id}', '${u.username}')" class="text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-1 rounded transition">Message</button>
@@ -603,7 +733,6 @@ async function messageUser(targetUserId, username) {
 async function deleteUserFiles(targetUserId, username) {
   if (!confirm(`Are you sure you want to delete ALL uploaded files belonging to ${username}?`)) return;
 
-  // 1. List and delete files inside user's storage folder
   const { data: files, error: listError } = await supabaseClient.storage
     .from('recipe-media')
     .list(targetUserId);
@@ -623,7 +752,6 @@ async function deleteUserFiles(targetUserId, username) {
     }
   }
 
-  // 2. Clear media_url and file_type references on their recipes
   await supabaseClient
     .from('recipes')
     .update({ media_url: null, file_type: null })
@@ -653,17 +781,14 @@ async function removeModerator(targetUserId, username) {
 async function deleteUserAccount(targetUserId, username) {
   if (!confirm(`Are you sure you want to permanently delete ${username}'s account, profile, files, and all their recipes?`)) return;
 
-  // 1. Clean up storage files first
   const { data: files } = await supabaseClient.storage.from('recipe-media').list(targetUserId);
   if (files && files.length > 0) {
     const filePaths = files.map(f => `${targetUserId}/${f.name}`);
     await supabaseClient.storage.from('recipe-media').remove(filePaths);
   }
 
-  // 2. Remove from moderators table if applicable
   await supabaseClient.from('moderators').delete().eq('user_id', targetUserId);
 
-  // 3. Delete profile (cascades to delete their recipes & messages)
   const { error } = await supabaseClient
     .from('profiles')
     .delete()
@@ -770,6 +895,7 @@ function switchLegalTab(tab) {
     tabTerms.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-800 text-gray-300 hover:bg-gray-700 transition";
   }
 }
+
 function toggleMobileUserDirectory() {
   const body = document.getElementById("staff-user-dir-body");
   const btn = document.getElementById("btn-toggle-user-dir");
@@ -778,6 +904,7 @@ function toggleMobileUserDirectory() {
   const isHidden = body.classList.toggle("hidden");
   btn.textContent = isHidden ? "Show" : "Hide";
 }
+
 // ==========================================
 // SELF-SERVICE ACCOUNT DELETION
 // ==========================================
@@ -796,7 +923,6 @@ async function deleteOwnAccount() {
   }
 
   try {
-    // 1. Fetch all recipes belonging to this user so we can clean up their Storage files first
     const { data: userRecipes } = await supabaseClient
       .from('recipes')
       .select('media_url')
@@ -817,11 +943,9 @@ async function deleteOwnAccount() {
       }
     }
 
-    // 2. Call the Supabase RPC function to delete profile + auth.users record
     const { error } = await supabaseClient.rpc('delete_own_account');
     if (error) throw error;
 
-    // 3. Clear local session and reset UI back to the Sign-In screen
     await supabaseClient.auth.signOut();
     alert("Your account and all associated data have been permanently deleted.");
     window.location.reload();
@@ -901,61 +1025,3 @@ async function deleteComment(commentId) {
     fetchVaultRecipes();
   }
 }
-// ==========================================
-// AI SOUS-CHEF HANDLER
-// ==========================================
-let lastGeneratedRecipe = null;
-
-async function handleAskAIChef(e) {
-  e.preventDefault();
-  const input = document.getElementById("ai-prompt-input");
-  const btn = document.getElementById("btn-ask-ai");
-  const responseBox = document.getElementById("ai-response-box");
-  const replyText = document.getElementById("ai-reply-text");
-  const previewBox = document.getElementById("ai-recipe-preview");
-
-  const prompt = input.value.trim();
-  if (!prompt) return;
-
-  btn.disabled = true;
-  btn.textContent = "Cooking...";
-  responseBox.classList.remove("hidden");
-  previewBox.classList.add("hidden");
-  replyText.textContent = "Thinking up something delicious...";
-
-  try {
-    const { data, error } = await supabaseClient.functions.invoke('swift-responder', {
-      body: { prompt }
-    });
-
-    if (error) throw error;
-
-    replyText.textContent = data.reply || "Here is what I came up with:";
-
-    if (data.recipe) {
-      lastGeneratedRecipe = data.recipe;
-      document.getElementById("ai-preview-title").textContent = data.recipe.title;
-      document.getElementById("ai-preview-ingredients").textContent = data.recipe.ingredients;
-      document.getElementById("ai-preview-instructions").textContent = data.recipe.instructions;
-      previewBox.classList.remove("hidden");
-    } else {
-      lastGeneratedRecipe = null;
-    }
-  } catch (err) {
-    console.error("AI Chef Error:", err);
-    replyText.textContent = "Oops! The AI kitchen is busy right now. Check the console for details.";
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Ask AI";
-  }
-}
-
-document.getElementById("btn-use-ai-recipe")?.addEventListener("click", () => {
-  if (!lastGeneratedRecipe) return;
-
-  document.getElementById("recipe-title").value = lastGeneratedRecipe.title || "";
-  document.getElementById("recipe-ingredients").value = lastGeneratedRecipe.ingredients || "";
-  document.getElementById("recipe-instructions").value = lastGeneratedRecipe.instructions || "";
-
-  document.getElementById("recipe-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
-});
