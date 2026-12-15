@@ -379,6 +379,9 @@ async function fetchVaultRecipes() {
     const isAuthorSelf = currentUser && r.user_id === currentUser.id;
     const isAuthorStaff = staffUserIds.has(r.user_id);
     const isAuthorBlocked = blockedUserIds.has(r.user_id);
+    const safeRecipeId = escapeHtml(r.id);
+    const safeUserId = escapeHtml(r.user_id);
+    const safeUsername = escapeHtml(r.profiles?.username || 'Anonymous');
 
     // --- Ratings Calculation ---
     const recipeRatings = (allRatings || []).filter(rt => rt.recipe_id === r.id);
@@ -391,7 +394,7 @@ async function fetchVaultRecipes() {
 
     const starButtonsHtml = [1, 2, 3, 4, 5].map(star => {
       const isFilled = star <= userRating;
-      return `<button type="button" onclick="rateRecipe('${r.id}', ${star})" title="Rate ${star} star${star > 1 ? 's' : ''}" class="text-base sm:text-sm leading-none transition transform hover:scale-110 ${isFilled ? 'text-amber-400' : 'text-gray-600 hover:text-amber-300'}">★</button>`;
+      return `<button type="button" onclick="rateRecipe('${safeRecipeId}', ${star})" title="Rate ${star} star${star > 1 ? 's' : ''}" class="text-base sm:text-sm leading-none transition transform hover:scale-110 ${isFilled ? 'text-amber-400' : 'text-gray-600 hover:text-amber-300'}">★</button>`;
     }).join('');
 
     const ratingBarHtml = `
@@ -417,18 +420,18 @@ async function fetchVaultRecipes() {
           return `
             <div class="bg-gray-950/70 border border-gray-800/80 rounded-lg px-2.5 py-2 flex justify-between items-start gap-2">
               <div class="min-w-0 flex-1">
-                <p class="text-[11px] font-semibold text-amber-500/90 truncate">${c.profiles?.username || 'Anonymous'}</p>
+                <p class="text-[11px] font-semibold text-amber-500/90 truncate">${escapeHtml(c.profiles?.username || 'Anonymous')}</p>
                 <p class="text-xs text-gray-300 break-words mt-0.5">${escapeHtml(c.content)}</p>
               </div>
-              ${canDeleteComment ? `<button type="button" onclick="deleteComment('${c.id}')" class="text-[11px] text-gray-500 hover:text-red-400 shrink-0 px-1" title="Delete comment">&times;</button>` : ''}
+              ${canDeleteComment ? `<button type="button" onclick="deleteComment('${escapeHtml(c.id)}')" class="text-[11px] text-gray-500 hover:text-red-400 shrink-0 px-1" title="Delete comment">&times;</button>` : ''}
             </div>
           `;
         }).join('')
       : `<p class="text-[11px] text-gray-500">No comments yet.</p>`;
 
     const commentFormHtml = currentUser ? `
-      <form onsubmit="submitComment(event, '${r.id}')" class="flex gap-2 pt-1">
-        <input id="comment-input-${r.id}" type="text" placeholder="Write a comment..." required class="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-gray-200 focus:outline-none focus:border-amber-500" />
+      <form onsubmit="submitComment(event, '${safeRecipeId}')" class="flex gap-2 pt-1">
+        <input id="comment-input-${safeRecipeId}" type="text" placeholder="Write a comment..." required class="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-gray-200 focus:outline-none focus:border-amber-500" />
         <button type="submit" class="bg-gray-800 hover:bg-gray-700 active:bg-gray-600 text-amber-500 font-semibold px-3 py-1.5 rounded-lg text-xs transition shrink-0">Post</button>
       </form>
     ` : '';
@@ -445,11 +448,12 @@ async function fetchVaultRecipes() {
 
     // --- Attachments & Action Buttons ---
     let attachmentHtml = '';
-    if (r.media_url) {
+    const safeMediaUrl = (r.media_url && /^https?:\/\//i.test(r.media_url)) ? escapeHtml(r.media_url) : '';
+    if (safeMediaUrl) {
       if (r.file_type === 'pdf') {
-        attachmentHtml = `<a href="${r.media_url}" target="_blank" class="inline-block mt-2 text-xs text-amber-500 underline font-semibold">📄 View Attached PDF</a>`;
+        attachmentHtml = `<a href="${safeMediaUrl}" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-xs text-amber-500 underline font-semibold">📄 View Attached PDF</a>`;
       } else {
-        attachmentHtml = `<img src="${r.media_url}" alt="${r.title}" class="mt-2 rounded border border-gray-800 max-h-48 w-full object-cover" />`;
+        attachmentHtml = `<img src="${safeMediaUrl}" alt="${escapeHtml(r.title)}" class="mt-2 rounded border border-gray-800 max-h-48 w-full object-cover" />`;
       }
     }
 
@@ -458,18 +462,18 @@ async function fetchVaultRecipes() {
     let blockBtnHtml = '';
     if (currentUser && !isAuthorSelf && !isAuthorStaff) {
       if (isAuthorBlocked) {
-        blockBtnHtml = `<button type="button" onclick="unblockUser('${r.user_id}', '${r.profiles?.username || 'this user'}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 px-2 py-1 rounded transition">Unblock</button>`;
+        blockBtnHtml = `<button type="button" onclick="unblockUser('${safeUserId}', '${safeUsername}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 px-2 py-1 rounded transition">Unblock</button>`;
       } else {
-        blockBtnHtml = `<button type="button" onclick="blockUser('${r.user_id}', '${r.profiles?.username || 'this user'}')" class="text-xs bg-gray-800 hover:bg-red-500/20 text-gray-400 hover:text-red-400 border border-gray-700 px-2 py-1 rounded transition">Block</button>`;
+        blockBtnHtml = `<button type="button" onclick="blockUser('${safeUserId}', '${safeUsername}')" class="text-xs bg-gray-800 hover:bg-red-500/20 text-gray-400 hover:text-red-400 border border-gray-700 px-2 py-1 rounded transition">Block</button>`;
       }
     }
 
     const hideBtnHtml = isMod
-      ? `<button type="button" onclick="toggleHideRecipe('${r.id}', ${!r.is_hidden})" class="text-xs bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded transition">${r.is_hidden ? 'Unhide' : 'Hide'}</button>`
+      ? `<button type="button" onclick="toggleHideRecipe('${safeRecipeId}', ${!r.is_hidden})" class="text-xs bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded transition">${r.is_hidden ? 'Unhide' : 'Hide'}</button>`
       : '';
 
     const deleteBtnHtml = canDelete
-      ? `<button type="button" onclick="deleteRecipe('${r.id}', '${r.media_url || ''}')" class="text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-1 rounded transition">Delete</button>`
+      ? `<button type="button" onclick="deleteRecipe('${safeRecipeId}', '${safeMediaUrl}')" class="text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-1 rounded transition">Delete</button>`
       : '';
 
     const hiddenBadge = r.is_hidden
@@ -477,13 +481,13 @@ async function fetchVaultRecipes() {
       : '';
 
     const blockedBannerHtml = isAuthorBlocked ? `
-      <div id="blocked-placeholder-${r.id}" class="flex flex-col items-center justify-center text-center py-6 px-4 space-y-3">
+      <div id="blocked-placeholder-${safeRecipeId}" class="flex flex-col items-center justify-center text-center py-6 px-4 space-y-3">
         <p class="text-xs text-gray-400">🚫 You have blocked this user's post.</p>
         <div class="flex items-center space-x-2">
-          <button type="button" onclick="revealBlockedPost('${r.id}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-500 border border-gray-700 px-3 py-1.5 rounded font-medium transition">
+          <button type="button" onclick="revealBlockedPost('${safeRecipeId}')" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-500 border border-gray-700 px-3 py-1.5 rounded font-medium transition">
             Click here to see their post
           </button>
-          <button type="button" onclick="unblockUser('${r.user_id}', '${r.profiles?.username || 'this user'}')" class="text-xs text-gray-500 hover:text-gray-300 underline px-2 py-1">
+          <button type="button" onclick="unblockUser('${safeUserId}', '${safeUsername}')" class="text-xs text-gray-500 hover:text-gray-300 underline px-2 py-1">
             Unblock user
           </button>
         </div>
@@ -491,12 +495,12 @@ async function fetchVaultRecipes() {
     ` : '';
 
     const recipeBodyHtml = `
-      <div id="recipe-body-${r.id}" class="${isAuthorBlocked ? 'hidden' : ''} space-y-2.5">
+      <div id="recipe-body-${safeRecipeId}" class="${isAuthorBlocked ? 'hidden' : ''} space-y-2.5">
         <div class="flex flex-wrap justify-between items-start gap-2">
           <div class="min-w-0 flex-1">
             ${hiddenBadge}
-            <h3 class="font-bold text-amber-500 break-words">${r.title}</h3>
-            <p class="text-xs text-gray-400 truncate">By ${r.profiles?.username || 'Anonymous'}</p>
+            <h3 class="font-bold text-amber-500 break-words">${escapeHtml(r.title)}</h3>
+            <p class="text-xs text-gray-400 truncate">By ${safeUsername}</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             ${blockBtnHtml}
@@ -505,10 +509,10 @@ async function fetchVaultRecipes() {
           </div>
         </div>
         <div class="text-xs text-gray-300">
-          <strong>Ingredients:</strong> <pre class="font-sans whitespace-pre-wrap text-gray-400">${r.ingredients}</pre>
+          <strong>Ingredients:</strong> <pre class="font-sans whitespace-pre-wrap text-gray-400">${escapeHtml(r.ingredients)}</pre>
         </div>
         <div class="text-xs text-gray-300">
-          <strong>Instructions:</strong> <p class="text-gray-400">${r.instructions}</p>
+          <strong>Instructions:</strong> <p class="text-gray-400 whitespace-pre-wrap">${escapeHtml(r.instructions)}</p>
         </div>
         ${attachmentHtml}
         ${ratingBarHtml}
@@ -624,10 +628,10 @@ async function fetchUserMessages() {
   list.innerHTML = messages.map(m => `
     <div class="bg-gray-900/90 border border-blue-500/30 rounded-lg p-3 flex justify-between items-start gap-3">
       <div class="space-y-1">
-        <p class="text-xs font-semibold text-blue-400">From Staff (${m.sender?.username || 'Moderator'}):</p>
-        <p class="text-xs text-gray-200">${m.content}</p>
+        <p class="text-xs font-semibold text-blue-400">From Staff (${escapeHtml(m.sender?.username || 'Moderator')}):</p>
+        <p class="text-xs text-gray-200">${escapeHtml(m.content)}</p>
       </div>
-      <button type="button" onclick="dismissMessage('${m.id}')" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-1 rounded shrink-0">Dismiss</button>
+      <button type="button" onclick="dismissMessage('${escapeHtml(m.id)}')" class="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-1 rounded shrink-0">Dismiss</button>
     </div>
   `).join('');
 }
@@ -686,27 +690,29 @@ function renderStaffUserList(searchQuery = "") {
     else if (u.isMod) roleBadge = `<span class="text-[10px] bg-purple-500/20 text-purple-400 border border-purple-500/30 px-1.5 py-0.5 rounded font-bold">Mod</span>`;
 
     const isSelf = currentUser && u.id === currentUser.id;
+    const safeUName = escapeHtml(u.username || 'User');
+    const safeUId = escapeHtml(u.id);
 
     const removeModBtn = (isAdmin && u.isMod && !u.isAdmin)
-      ? `<button type="button" onclick="removeModerator('${u.id}', '${u.username}')" class="text-[11px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-1 rounded transition">Remove Mod</button>`
+      ? `<button type="button" onclick="removeModerator('${safeUId}', '${safeUName}')" class="text-[11px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-1 rounded transition">Remove Mod</button>`
       : '';
 
     const actionButtons = (!isSelf && !u.isAdmin) ? `
       <div class="flex flex-wrap gap-1.5 pt-2 border-t border-gray-800">
-        <button type="button" onclick="messageUser('${u.id}', '${u.username}')" class="text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-1 rounded transition">Message</button>
-        <button type="button" onclick="deleteUserFiles('${u.id}', '${u.username}')" class="text-[11px] bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded transition">Delete Files</button>
+        <button type="button" onclick="messageUser('${safeUId}', '${safeUName}')" class="text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-1 rounded transition">Message</button>
+        <button type="button" onclick="deleteUserFiles('${safeUId}', '${safeUName}')" class="text-[11px] bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-1 rounded transition">Delete Files</button>
         ${removeModBtn}
-        <button type="button" onclick="deleteUserAccount('${u.id}', '${u.username}')" class="text-[11px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-1 rounded transition">Delete User</button>
+        <button type="button" onclick="deleteUserAccount('${safeUId}', '${safeUName}')" class="text-[11px] bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-1 rounded transition">Delete User</button>
       </div>
     ` : `<p class="text-[10px] text-gray-500 pt-1">${isSelf ? '(You)' : 'Protected Admin'}</p>`;
 
     return `
       <div class="bg-gray-950 border border-gray-800 rounded-lg p-3 space-y-1.5">
         <div class="flex justify-between items-center">
-          <span class="text-xs font-bold text-gray-200 truncate">${u.username}</span>
+          <span class="text-xs font-bold text-gray-200 truncate">${safeUName}</span>
           ${roleBadge}
         </div>
-        <p class="text-[10px] text-gray-500 font-mono truncate" title="${u.id}">${u.id}</p>
+        <p class="text-[10px] text-gray-500 font-mono truncate" title="${safeUId}">${safeUId}</p>
         ${actionButtons}
       </div>
     `;
