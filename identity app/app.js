@@ -14,6 +14,8 @@ const AI_MAX_WORDS = 50;
 const TITLE_MAX_CHARS = 100;
 const INGREDIENTS_MAX_CHARS = 1000;
 const INSTRUCTIONS_MAX_CHARS = 1000;
+const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
@@ -52,6 +54,18 @@ function setupEventListeners() {
 
     updateAllCounters();
     document.getElementById("recipe-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  // Immediately reject files over 10 MB on selection
+  document.getElementById("recipe-file")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+      alert(`File is too large (${sizeMB} MB). Maximum allowed size is ${MAX_FILE_SIZE_MB} MB.`);
+      e.target.value = "";
+    }
   });
 
   document.getElementById("recipe-form")?.addEventListener("submit", handleRecipeSubmit);
@@ -300,6 +314,11 @@ async function handleRecipeSubmit(e) {
 
   if (title.length > TITLE_MAX_CHARS || ingredients.length > INGREDIENTS_MAX_CHARS || instructions.length > INSTRUCTIONS_MAX_CHARS) {
     return alert("Please stay within the character limits (Title: 100, Ingredients: 1000, Instructions: 1000).");
+  }
+
+  if (file && file.size > MAX_FILE_SIZE_BYTES) {
+    fileInput.value = "";
+    return alert(`File is too large. Maximum allowed size is ${MAX_FILE_SIZE_MB} MB.`);
   }
 
   const submitBtn = e.target.querySelector('button[type="submit"]');
