@@ -918,8 +918,9 @@ function showVaultContent() {
 
     fetchAllUsersForStaff();
   } else {
-    document.getElementById("admin-panel")?.classList.add("hidden");
-    sidebar?.classList.add("hidden");
+    // Completely remove admin/staff HTML from the DOM for normal users
+    document.getElementById("admin-panel")?.remove();
+    document.getElementById("staff-user-sidebar")?.remove();
     mainCol?.classList.remove("lg:col-span-2");
     mainCol?.classList.add("lg:col-span-3");
   }
