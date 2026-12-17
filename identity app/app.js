@@ -9,13 +9,21 @@ let staffUserIds = new Set();
 let lastGeneratedRecipe = null;
 let isSubmittingRecipe = false;
 
-// Limits
+// Limits & File Allowlist
 const AI_MAX_WORDS = 50;
 const TITLE_MAX_CHARS = 100;
 const INGREDIENTS_MAX_CHARS = 1000;
 const INSTRUCTIONS_MAX_CHARS = 1000;
 const MAX_FILE_SIZE_MB = 10;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const ALLOWED_MIME_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf"
+];
+const ALLOWED_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "pdf"];
 
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
@@ -23,6 +31,26 @@ document.addEventListener("DOMContentLoaded", () => {
   setupInputCounters();
   checkInitialSession();
 });
+
+// File Validation Helper (blocks >10MB, SVG, HTML, etc.)
+function validateRecipeFile(file) {
+  if (!file) return { valid: true };
+
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+    return { valid: false, message: `File is too large (${sizeMB} MB). Maximum allowed size is ${MAX_FILE_SIZE_MB} MB.` };
+  }
+
+  const ext = (file.name.split('.').pop() || "").toLowerCase();
+  const isAllowedExt = ALLOWED_EXTENSIONS.includes(ext);
+  const isAllowedMime = ALLOWED_MIME_TYPES.includes(file.type);
+
+  if (!isAllowedExt || !isAllowedMime) {
+    return { valid: false, message: "Invalid file type. Only PNG, JPG, GIF, WebP images and PDFs are allowed (SVG and HTML are blocked)." };
+  }
+
+  return { valid: true };
+}
 
 // Setup Event Listeners
 function setupEventListeners() {
@@ -56,14 +84,12 @@ function setupEventListeners() {
     document.getElementById("recipe-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
-  // Immediately reject files over 10 MB on selection
+  // Immediately reject oversized or disallowed files (SVG, HTML, etc.) on selection
   document.getElementById("recipe-file")?.addEventListener("change", (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-      alert(`File is too large (${sizeMB} MB). Maximum allowed size is ${MAX_FILE_SIZE_MB} MB.`);
+    const check = validateRecipeFile(file);
+    if (!check.valid) {
+      alert(check.message);
       e.target.value = "";
     }
   });
@@ -316,9 +342,10 @@ async function handleRecipeSubmit(e) {
     return alert("Please stay within the character limits (Title: 100, Ingredients: 1000, Instructions: 1000).");
   }
 
-  if (file && file.size > MAX_FILE_SIZE_BYTES) {
-    fileInput.value = "";
-    return alert(`File is too large. Maximum allowed size is ${MAX_FILE_SIZE_MB} MB.`);
+  const fileCheck = validateRecipeFile(file);
+  if (!fileCheck.valid) {
+    if (fileInput) fileInput.value = "";
+    return alert(fileCheck.message);
   }
 
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -334,7 +361,7 @@ async function handleRecipeSubmit(e) {
     let fileType = null;
 
     if (file) {
-      const fileExt = file.name.split('.').pop();
+      const fileExt = file.name.split('.').pop().toLowerCase();
       const filePath = `${currentUser.id}/${Date.now()}.${fileExt}`;
       
       const { error: uploadError } = await supabaseClient.storage
